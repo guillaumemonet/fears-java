@@ -604,7 +604,8 @@ final class GameState extends BaseAppState implements RawInputListener {
         if (aliens.takeHits() > 0) {
             sounds.play(Aliens.SOUND_HIT);
             hud.flash();
-            if (stats.damage(damage)) {
+            // L0122fa : déjà mort pendant cette VBL (acide), pas de seconde vie perdue.
+            if (dying < 0 && stats.damage(damage)) {
                 died();
             }
         }

@@ -96,6 +96,34 @@ class AliensTest {
     }
 
     @Test
+    void aBlockedAlienWaitsAtTheCentreOfItsCellWithoutJerking() throws IOException {
+        Setup s = setup(1);
+        Doors doors = new Doors(s.world(), s.player(), true);
+        for (int i = 0; i < 300; i++) {
+            s.player().tick(1, 0, false, 0);
+        }
+        doors.tick(true);
+        while (doors.activeDoor() != 0) {
+            doors.tick(false);
+        }
+        Aliens.Alien alien = s.aliens().aliens().stream()
+                .filter(a -> a.cell() == World.index(22, 49)).findFirst().orElseThrow();
+        for (int i = 0; i < 600; i++) {
+            double x = alien.x();
+            double y = alien.y();
+            s.aliens().tick();
+            // L012898 : au plus un pas d'une unité par axe, jamais de retour au centre en saut.
+            assertTrue(Math.abs(alien.x() - x) <= 1.0001 && Math.abs(alien.y() - y) <= 1.0001,
+                    "saut à la VBL " + i + " : " + x + "," + y + " -> " + alien.x() + "," + alien.y());
+        }
+        // Arrêté contre le joueur (ou un obstacle) : au centre de sa case sur l'axe bloqué.
+        double cx = alien.x() % 64;
+        double cy = alien.y() % 64;
+        assertTrue(Math.abs(cx - 32) < 1e-9 || Math.abs(cy - 32) < 1e-9,
+                "position dans la case " + cx + "," + cy);
+    }
+
+    @Test
     void aClosedDoorStopsThePistolAndAnOpenOneDoesNot() throws IOException {
         Setup s = setup(1);
         // Jusqu'à la porte n° 1, fermée : l'alien (22,49) est droit devant, derrière elle.

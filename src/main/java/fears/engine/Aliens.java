@@ -110,9 +110,10 @@ public final class Aliens {
         public int image() {
             return switch (state) {
                 case DEAD -> type.deathImage() / 8 + 1;
-                case DYING -> type.deathImage() / 8 + (dyingClock >= type.deathLength() ? 1 : 0);
-                case ALIVE -> painClock > 0 ? type.painImage() / 8
-                        : fireClock > 0 ? type.fireImage() / 8
+                case DYING -> type.deathImage() / 8;
+                // L0117c4 : l'image de tir est choisie après celle de douleur, donc la remplace.
+                case ALIVE -> fireClock > 0 ? type.fireImage() / 8
+                        : painClock > 0 ? type.painImage() / 8
                         : walkClock / 8;
             };
         }
@@ -315,7 +316,8 @@ public final class Aliens {
                     }
                 }
                 case DYING -> {
-                    if (++alien.dyingClock >= alien.type.deathLength() + 8) {
+                    // L0117e0 : au bout de la durée de mort, image et dimensions de cadavre.
+                    if (++alien.dyingClock >= alien.type.deathLength()) {
                         alien.state = State.DEAD;
                         world.setAlien(alien.cell, 0);   // l'octet 3 passe à l'octet 2 : cadavre
                     }
@@ -399,25 +401,31 @@ public final class Aliens {
         }
     }
 
+    /**
+     * {@code L01286e}-{@code L012950} : avance sur un axe. Vers une voisine libre, l'alien change
+     * de case en franchissant le bord ; vers une voisine bloquée, il est retenu au centre de sa
+     * case dès qu'il le dépasse de ce côté.
+     */
     private void moveAxis(Alien alien, double delta, boolean xAxis) {
         if (delta == 0) {
             return;
         }
-        double position = (xAxis ? alien.x : alien.y) + delta;
-        int column = alien.cell % World.SIZE;
-        int row = alien.cell / World.SIZE;
-        int current = xAxis ? column : row;
-        int next = (int) Math.floor(position / 64);
-        if (next != current) {
-            int neighbour = alien.cell + (xAxis ? next - current : (next - current) * World.SIZE);
-            if (blockedForAlien(alien.cell, neighbour)) {
-                position = current * 64 + 32;     // retenu au centre de sa case
-            } else {
-                world.setAlien(alien.cell, 0);
-                alien.cell = neighbour;
-                world.setAlien(neighbour, alien.number);
+        int current = xAxis ? alien.cell % World.SIZE : alien.cell / World.SIZE;
+        int step = delta < 0 ? -1 : 1;
+        double inCell = (xAxis ? alien.x : alien.y) - current * 64 + delta;
+        int neighbour = alien.cell + (xAxis ? step : step * World.SIZE);
+        if (blockedForAlien(alien.cell, neighbour)) {
+            if (step < 0 ? inCell < 32 : inCell >= 32) {
+                inCell = 32;
             }
+        } else if (inCell < 0 || inCell >= 64) {
+            inCell -= step * 64;
+            current += step;
+            world.setAlien(alien.cell, 0);
+            alien.cell = neighbour;
+            world.setAlien(neighbour, alien.number);
         }
+        double position = current * 64 + inCell;
         if (xAxis) {
             alien.x = position;
         } else {
@@ -455,6 +463,7 @@ public final class Aliens {
         shot.life = 15;
         shots.add(shot);
         alien.fireClock = 4;
+        alien.walkClock = 0;                // clr.l $1E
     }
 
     /** Résultats de {@link #moveAlienShot}. */
@@ -499,7 +508,8 @@ public final class Aliens {
                 }
             }
             int cell = World.index(newColumn, newRow);
-            if (cell == player.cell() && Math.abs(world.floor(cell) - shot.h) < 3) {
+            // L01226c : comparaison sur la partie entière de la hauteur.
+            if (cell == player.cell() && Math.abs(world.floor(cell) - (int) Math.floor(shot.h)) < 3) {
                 shot.hitPending = true;
             }
             if (world.floor(cell) < shot.h - 2.5 || world.ceiling(cell) > shot.h - 2.5
@@ -543,7 +553,7 @@ public final class Aliens {
             case Weapons.FIST, Weapons.CHAINSAW -> {
                 Alien target = target(true);
                 if (target != null) {
-                    hurt(target, 1, 30);
+                    hurt(target, 1, hitVolume(target));
                 }
             }
             default -> {
@@ -553,12 +563,16 @@ public final class Aliens {
                 }
                 Alien target = target(false);
                 if (target != null) {
-                    double depth = 32 * depth(target) + 1500;
-                    int volume = (int) Math.max(20, Math.min(50, (15000 - depth) / 250));
-                    hurt(target, 1, volume);
+                    hurt(target, 1, hitVolume(target));
                 }
             }
         }
+    }
+
+    /** {@code L012fbe} : volume du cri selon la profondeur d'origine, de 20 à 50. */
+    private int hitVolume(Alien target) {
+        double depth = 32 * depth(target) + 1500;
+        return (int) Math.max(20, Math.min(50, (15000 - depth) / 250));
     }
 
     /**
@@ -584,7 +598,8 @@ public final class Aliens {
             if (melee) {
                 int dc = Math.abs(alien.cell % World.SIZE - player.cell() % World.SIZE);
                 int dr = Math.abs(alien.cell / World.SIZE - player.cell() / World.SIZE);
-                if (dc > 1 || dr > 1 || Math.abs(world.floor(alien.cell) - world.floor(player.cell())) >= 4
+                // L01305e : test signé, un alien en contrebas reste à portée.
+                if (dc > 1 || dr > 1 || world.floor(player.cell()) - world.floor(alien.cell) >= 4
                         || 32 * z + 1500 >= 0xFA0) {
                     continue;
                 }
@@ -686,7 +701,6 @@ public final class Aliens {
             shot.x += shot.vx / 2;
             shot.y += shot.vy / 2;
             shot.h += shot.vh / 2;
-            shot.life--;
             int cell = cellAt(shot.x, shot.y);
             shot.cell = cell;
             if (boss != null && cell == Boss.CELL) {
@@ -696,15 +710,18 @@ public final class Aliens {
                 }
                 return false;
             }
-            // L012efa : détruit si h ≤ plafond + 2 ou h > sol + 2 ; touche l'alien de la case si
-            // h > sol − 2.
-            if (world.solid(cell) || shot.life <= 0
-                    || shot.h > world.floor(cell) + 2 || shot.h <= world.ceiling(cell) + 2) {
+            // L012efa : sur la partie entière de h, détruit si h ≤ plafond + 2 ou h > sol + 2 ;
+            // touche l'alien de la case si h > sol − 2 ; la durée de vie ne compte qu'ensuite.
+            int h = (int) Math.floor(shot.h);
+            if (world.solid(cell) || h > world.floor(cell) + 2 || h <= world.ceiling(cell) + 2) {
                 return false;
             }
             int number = world.alien(cell);
-            if (number != 0 && shot.h > world.floor(cell) - 2) {
+            if (number != 0 && h > world.floor(cell) - 2) {
                 hurt(aliens.get(number - 1), shot.damage, 30);
+                return false;
+            }
+            if (--shot.life <= 0) {
                 return false;
             }
         }
@@ -716,6 +733,7 @@ public final class Aliens {
         alien.active = true;
         alien.health -= damage;
         alien.painClock = 4;
+        alien.walkClock = 0;                // clr.l $1C
         if (alien.health < 0) {
             kill(alien);
             if (listener != null) {
@@ -730,7 +748,7 @@ public final class Aliens {
 
     private void kill(Alien alien) {
         alien.state = State.DYING;
-        alien.dyingClock = 0;
+        alien.dyingClock = 1;
         alien.painClock = 0;
     }
 }
