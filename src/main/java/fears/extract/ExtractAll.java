@@ -1,6 +1,7 @@
 package fears.extract;
 
-import java.awt.image.BufferedImage;
+import fears.io.TextFiles;
+import fears.image.Picture;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.*;
@@ -114,8 +115,8 @@ public final class ExtractAll {
                 e.printStackTrace();
             }
         }
-        Files.writeString(out.resolve("manifest.csv"), manifest);
-        Files.writeString(out.resolve("INDEX.md"), index);
+        TextFiles.write(out.resolve("manifest.csv"), manifest);
+        TextFiles.write(out.resolve("INDEX.md"), index);
         System.out.println("Terminé : " + out.toAbsolutePath());
     }
 
@@ -225,7 +226,7 @@ public final class ExtractAll {
         // chaque image séparément, pour la réutiliser directement dans un moteur
         Path frames = dir("sprites/" + base);
         for (int t = 0; t < count; t++) {
-            BufferedImage img = Images.indexed(64, 64, pal, true);
+            Picture img = Images.indexed(64, 64, pal, true);
             Images.blit(img, d, 514 + t * 4096, 64, 64, 0, 0);
             Images.write(img, frames.resolve(String.format("%02d.png", t)));
         }
@@ -236,7 +237,7 @@ public final class ExtractAll {
     private void exportPicture(String n, byte[] d) throws IOException {
         // Écran de chargement entre les niveaux ; le menu en affiche une fenêtre de 256 lignes selon le niveau.
         int[] pal = menuImage != null ? ExeAssets.rgb8Palette(menuImage, ExeAssets.CASTLE_PALETTE, 256) : Images.grayPalette(32);
-        BufferedImage img = Images.indexed(320, 512, pal, false);
+        Picture img = Images.indexed(320, 512, pal, false);
         Images.blit(img, d, 0, 320, 512, 0, 0);
         Images.write(img, dir("pictures").resolve(n + "_chateau_320x512.png"));
         if (menuImage != null) {
@@ -264,7 +265,7 @@ public final class ExtractAll {
         Images.write(Images.tileSheet(d, 0, 16, 64, 8, pal, false), p.resolve(n + "_textures_" + suffix + ".png"));
         Path td = dir("walls/" + n);
         for (int t = 0; t < 16; t++) {
-            BufferedImage img = Images.indexed(64, 64, pal, false);
+            Picture img = Images.indexed(64, 64, pal, false);
             Images.blit(img, d, t * 4096, 64, 64, 0, 0);
             Images.write(img, td.resolve(String.format("%02d.png", t)));
         }
@@ -305,7 +306,7 @@ public final class ExtractAll {
         Audio.writeWav(td.resolve("ambiance_canal2.wav"), Arrays.copyOfRange(pcm, 0, len1), rate);
         Audio.writeWav(td.resolve("ambiance_canal3.wav"), Arrays.copyOfRange(pcm, len1, len1 + len2), rate);
         sb.append(String.format("WAV écrits à %d Hz (première période de l'enveloppe).%n", rate));
-        Files.writeString(td.resolve("ambiance.txt"), sb);
+        TextFiles.write(td.resolve("ambiance.txt"), sb);
     }
 
     static byte[] deltaDecode(byte[] d, int off, int len) {
@@ -322,10 +323,10 @@ public final class ExtractAll {
         int[] pal = engine != null ? engine.objectPalette() : Images.grayPalette(256);
         Path p = dir("objects");
         // Les objets sont rangés par colonnes : le moteur lit texel(u,v) = img[u·32 + v].
-        BufferedImage sheet = Images.indexed(10 * 32, 2 * 32, pal, true);
+        Picture sheet = Images.indexed(10 * 32, 2 * 32, pal, true);
         Path od = dir("objects/" + n);
         for (int t = 0; t < 20; t++) {
-            BufferedImage img = Images.indexed(32, 32, pal, true);
+            Picture img = Images.indexed(32, 32, pal, true);
             Images.blitColumns(img, d, t * 1024, 32, 32, 0, 0);
             Images.blitColumns(sheet, d, t * 1024, 32, 32, (t % 10) * 32, (t / 10) * 32);
             Images.write(img, od.resolve(String.format("%02d.png", t)));
@@ -336,7 +337,7 @@ public final class ExtractAll {
 
     private void exportLinkPicture(String n, byte[] d) throws IOException {
         int[] pal = menuImage != null ? ExeAssets.rgb8Palette(menuImage, ExeAssets.LINK_PALETTE, 8) : Images.grayPalette(8);
-        BufferedImage img = Images.indexed(320, 85, pal, false);
+        Picture img = Images.indexed(320, 85, pal, false);
         for (int y = 0; y < 85; y++) {
             for (int x = 0; x < 320; x++) {
                 int v = 0;
@@ -344,7 +345,7 @@ public final class ExtractAll {
                     int o = (y * 3 + pl) * 40 + (x >> 3);
                     v |= ((d[o] >> (7 - (x & 7))) & 1) << pl;
                 }
-                img.getRaster().setSample(x, y, 0, v);
+                img.setIndex(x, y, v);
             }
         }
         Images.write(img, dir("pictures").resolve(n + "_liaison_320x85.png"));
@@ -368,7 +369,7 @@ public final class ExtractAll {
             cat = null;
         }
         Files.write(p.resolve(base + ".lvl"), d);
-        Files.writeString(p.resolve(base + ".json"), lvl.toJson(n, cat));
+        TextFiles.write(p.resolve(base + ".json"), lvl.toJson(n, cat));
         Images.write(lvl.renderMap(10), p.resolve(base + "_carte.png"));
         String res = cat == null ? "jeu par câble / éditeur"
                 : String.format("murs %s (palette %s), aliens %d/%d/%d", cat.walls(), cat.paletteB() ? "B" : "A",
@@ -384,29 +385,76 @@ public final class ExtractAll {
         p[0] = 0;
         for (int i = 1; i < 256; i++) {
             float h = (i * 0.618034f) % 1f;
-            p[i] = java.awt.Color.HSBtoRGB(h, 0.7f, 0.95f) & 0xffffff;
+            p[i] = hsbToRgb(h, 0.7f, 0.95f);
         }
         return p;
     }
 
-    private static BufferedImage scale(BufferedImage src, int f) {
-        BufferedImage dst = new BufferedImage(src.getWidth() * f, src.getHeight() * f, BufferedImage.TYPE_BYTE_INDEXED,
-                (java.awt.image.IndexColorModel) src.getColorModel());
-        for (int y = 0; y < dst.getHeight(); y++) {
-            for (int x = 0; x < dst.getWidth(); x++) {
-                dst.getRaster().setSample(x, y, 0, src.getRaster().getSample(x / f, y / f, 0));
+    /** Teinte, saturation, luminosité → 0xRRGGBB, au même arrondi que {@code Color.HSBtoRGB} d'AWT. */
+    static int hsbToRgb(float hue, float saturation, float brightness) {
+        int r = 0, g = 0, b = 0;
+        if (saturation == 0) {
+            r = g = b = (int) (brightness * 255.0f + 0.5f);
+        } else {
+            float h = (hue - (float) Math.floor(hue)) * 6.0f;
+            float f = h - (float) Math.floor(h);
+            float p = brightness * (1.0f - saturation);
+            float q = brightness * (1.0f - saturation * f);
+            float t = brightness * (1.0f - (saturation * (1.0f - f)));
+            switch ((int) h) {
+                case 0 -> {
+                    r = (int) (brightness * 255.0f + 0.5f);
+                    g = (int) (t * 255.0f + 0.5f);
+                    b = (int) (p * 255.0f + 0.5f);
+                }
+                case 1 -> {
+                    r = (int) (q * 255.0f + 0.5f);
+                    g = (int) (brightness * 255.0f + 0.5f);
+                    b = (int) (p * 255.0f + 0.5f);
+                }
+                case 2 -> {
+                    r = (int) (p * 255.0f + 0.5f);
+                    g = (int) (brightness * 255.0f + 0.5f);
+                    b = (int) (t * 255.0f + 0.5f);
+                }
+                case 3 -> {
+                    r = (int) (p * 255.0f + 0.5f);
+                    g = (int) (q * 255.0f + 0.5f);
+                    b = (int) (brightness * 255.0f + 0.5f);
+                }
+                case 4 -> {
+                    r = (int) (t * 255.0f + 0.5f);
+                    g = (int) (p * 255.0f + 0.5f);
+                    b = (int) (brightness * 255.0f + 0.5f);
+                }
+                case 5 -> {
+                    r = (int) (brightness * 255.0f + 0.5f);
+                    g = (int) (p * 255.0f + 0.5f);
+                    b = (int) (q * 255.0f + 0.5f);
+                }
+                default -> {
+                }
+            }
+        }
+        return (r & 0xff) << 16 | (g & 0xff) << 8 | (b & 0xff);
+    }
+
+    private static Picture scale(Picture src, int f) {
+        Picture dst = Picture.indexed(src.width() * f, src.height() * f, src.palette());
+        for (int y = 0; y < dst.height(); y++) {
+            for (int x = 0; x < dst.width(); x++) {
+                dst.setIndex(x, y, src.index(x / f, y / f));
             }
         }
         return dst;
     }
 
     private static void writePalettePng(int[] pal, Path p) throws IOException {
-        BufferedImage img = Images.indexed(16 * 8, 16 * 8, pal, false);
-        var r = img.getRaster();
+        Picture img = Images.indexed(16 * 8, 16 * 8, pal, false);
         for (int i = 0; i < 256; i++) {
             for (int y = 0; y < 8; y++) {
                 for (int x = 0; x < 8; x++) {
-                    r.setSample((i % 16) * 8 + x, (i / 16) * 8 + y, 0, i);
+                    img.setIndex((i % 16) * 8 + x, (i / 16) * 8 + y, i);
                 }
             }
         }

@@ -146,6 +146,11 @@ public final class MenuScreen implements Scene {
         pointer.move(dx, dy);
     }
 
+    @Override
+    public void placePointer(double x, double y) {
+        pointer.place(x, y);
+    }
+
     /** État du joystick (ou des flèches du clavier). */
     @Override
     public void setJoystick(boolean up, boolean down, boolean left, boolean right) {

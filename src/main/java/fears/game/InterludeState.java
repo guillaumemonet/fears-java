@@ -40,6 +40,7 @@ final class InterludeState extends BaseAppState implements RawInputListener {
     private boolean keyLeft;
     private boolean keyRight;
     private boolean mouseFire;
+    private final TouchPointer touch = new TouchPointer();
     private boolean keyFire;
     private boolean done;
 
@@ -97,7 +98,7 @@ final class InterludeState extends BaseAppState implements RawInputListener {
     private void vbl() {
         Step step = steps.peek();
         step.scene().setJoystick(keyUp, keyDown, keyLeft, keyRight);
-        step.scene().setFire(mouseFire || keyFire);
+        step.scene().setFire(mouseFire || keyFire | touch.fire());
         step.scene().tick();
         if (step.finished().getAsBoolean()) {
             steps.poll();
@@ -178,5 +179,7 @@ final class InterludeState extends BaseAppState implements RawInputListener {
 
     @Override
     public void onTouchEvent(TouchEvent event) {
+        Step step = steps.peek();
+        touch.onTouch(event, view, getApplication().getCamera(), step != null ? step.scene() : null);
     }
 }

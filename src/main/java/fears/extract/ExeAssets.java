@@ -1,6 +1,7 @@
 package fears.extract;
 
-import java.awt.image.BufferedImage;
+import fears.io.TextFiles;
+import fears.image.Picture;
 import java.io.IOException;
 import java.nio.file.*;
 
@@ -28,8 +29,8 @@ final class ExeAssets {
     }
 
     /** Bitplanes entrelacés : pour chaque ligne, {@code planes} lignes de {@code w/8} octets. */
-    static BufferedImage interleaved(byte[] img, int addr, int w, int h, int planes, int[] pal) {
-        BufferedImage im = Images.indexed(w, h, pal, false);
+    static Picture interleaved(byte[] img, int addr, int w, int h, int planes, int[] pal) {
+        Picture im = Images.indexed(w, h, pal, false);
         int bpr = w / 8, o = addr - BASE;
         for (int y = 0; y < h; y++) {
             for (int x = 0; x < w; x++) {
@@ -40,15 +41,15 @@ final class ExeAssets {
                         v |= ((img[k] >> (7 - (x & 7))) & 1) << p;
                     }
                 }
-                im.getRaster().setSample(x, y, 0, v);
+                im.setIndex(x, y, v);
             }
         }
         return im;
     }
 
     /** Bitplanes séparés : plan p à {@code addr + p*planeStride}. */
-    static BufferedImage separate(byte[] img, int addr, int w, int h, int planes, int planeStride, int[] pal) {
-        BufferedImage im = Images.indexed(w, h, pal, false);
+    static Picture separate(byte[] img, int addr, int w, int h, int planes, int planeStride, int[] pal) {
+        Picture im = Images.indexed(w, h, pal, false);
         int bpr = w / 8, o = addr - BASE;
         for (int y = 0; y < h; y++) {
             for (int x = 0; x < w; x++) {
@@ -57,7 +58,7 @@ final class ExeAssets {
                     int k = o + p * planeStride + y * bpr + (x >> 3);
                     v |= ((img[k] >> (7 - (x & 7))) & 1) << p;
                 }
-                im.getRaster().setSample(x, y, 0, v);
+                im.setIndex(x, y, v);
             }
         }
         return im;
@@ -132,12 +133,12 @@ final class ExeAssets {
         ptrPal[1] = 0xff0000;
         ptrPal[2] = 0x880000;
         ptrPal[3] = 0x440000;
-        BufferedImage ptr = Images.indexed(16, 17, ptrPal, true);
+        Picture ptr = Images.indexed(16, 17, ptrPal, true);
         int po = 0x29264 - BASE + 4;
         for (int y = 0; y < 17; y++) {
             int a = Be.w(img, po + y * 4), b = Be.w(img, po + y * 4 + 2);
             for (int x = 0; x < 16; x++) {
-                ptr.getRaster().setSample(x, y, 0, ((a >> (15 - x)) & 1) | ((b >> (15 - x)) & 1) << 1);
+                ptr.setIndex(x, y, ((a >> (15 - x)) & 1) | ((b >> (15 - x)) & 1) << 1);
             }
         }
         Images.write(ptr, dir.resolve("pointeur_16x17.png"));
@@ -152,7 +153,7 @@ final class ExeAssets {
     private static void gameOver(byte[] img, Path dir, StringBuilder index) throws IOException {
         Files.createDirectories(dir);
         int[] pal = rgb8Palette(img, 0x122a8, 128);
-        BufferedImage im = Images.indexed(320, 256, pal, false);
+        Picture im = Images.indexed(320, 256, pal, false);
         Images.blit(im, img, 0x128b8 - BASE, 320, 256, 0, 0);
         Images.write(im, dir.resolve("game_over_320x256.png"));
         String t = writeModule(img, 0x268b8 - BASE, 0x32518 - BASE, dir.resolve("dead_end.mod"));
@@ -172,10 +173,10 @@ final class ExeAssets {
         Files.createDirectories(dir);
         int[] pal = rgb8Palette(img, 0x103a6, 32);
         // 17 tuiles 64×64, 5 plans entrelacés, 2560 octets chacune
-        BufferedImage sheet = Images.indexed(64 * 6, 64 * 3, pal, false);
+        Picture sheet = Images.indexed(64 * 6, 64 * 3, pal, false);
         for (int t = 0; t < 17; t++) {
-            BufferedImage tile = interleaved(img, 0x12d2a + t * 2560, 64, 64, 5, pal);
-            sheet.getRaster().setRect((t % 6) * 64, (t / 6) * 64, tile.getRaster());
+            Picture tile = interleaved(img, 0x12d2a + t * 2560, 64, 64, 5, pal);
+            sheet.copyIndices(tile, (t % 6) * 64, (t / 6) * 64);
         }
         Images.write(sheet, dir.resolve("boss_tuiles_64x64.png"));
         // Photos : palette 24 bits dans la liste copper 0x4fe56 ; la photo n (1..4) s'affiche avec
@@ -185,12 +186,12 @@ final class ExeAssets {
         for (int i = 0; i < photos.length; i++) {
             int[] ppal = new int[256];
             System.arraycopy(cop, (i + 1) * 32, ppal, 0, 16);
-            BufferedImage src = interleaved(img, photos[i], 64, 118, 4, ppal);
+            Picture src = interleaved(img, photos[i], 64, 118, 4, ppal);
             // le programme double chaque pixel en largeur (0x10e38) : on exporte aussi la version affichée
-            BufferedImage wide = Images.indexed(128, 118, ppal, false);
+            Picture wide = Images.indexed(128, 118, ppal, false);
             for (int y = 0; y < 118; y++) {
                 for (int x = 0; x < 128; x++) {
-                    wide.getRaster().setSample(x, y, 0, src.getRaster().getSample(x / 2, y, 0));
+                    wide.setIndex(x, y, src.index(x / 2, y));
                 }
             }
             Images.write(src, dir.resolve(String.format("photo_auteur%d_64x118.png", i + 1)));
@@ -207,14 +208,13 @@ final class ExeAssets {
     /** Table des animations du château dans le menu : 5 zones × 0x20 octets (code 0x13686). */
     static final int CASTLE_ANIMS = 0x13714;
 
-    private static BufferedImage withTransparent0(BufferedImage src) {
-        var cm = (java.awt.image.IndexColorModel) src.getColorModel();
+    private static Picture withTransparent0(Picture src) {
         int[] pal = new int[256];
         for (int i = 0; i < 256; i++) {
-            pal[i] = cm.getRGB(i) & 0xffffff;
+            pal[i] = src.paletteArgb(i) & 0xffffff;
         }
-        BufferedImage dst = Images.indexed(src.getWidth(), src.getHeight(), pal, true);
-        dst.setData(src.getRaster());
+        Picture dst = Images.indexed(src.width(), src.height(), pal, true);
+        dst.copyIndices(src, 0, 0);
         return dst;
     }
 
@@ -226,7 +226,7 @@ final class ExeAssets {
     static void castleAnimations(byte[] menu, byte[] castleChunky, int[] pal, Path dir, StringBuilder index) throws IOException {
         Files.createDirectories(dir);
         StringBuilder sb = new StringBuilder("zone;image;x;y;largeur;hauteur;fichier\n");
-        BufferedImage full = Images.indexed(320, 512, pal, false);
+        Picture full = Images.indexed(320, 512, pal, false);
         Images.blit(full, castleChunky, 0, 320, 512, 0, 0);
         for (int z = 0; z < 5; z++) {
             int e = CASTLE_ANIMS - BASE + z * 0x20;
@@ -237,7 +237,7 @@ final class ExeAssets {
             int w = words * 16;
             for (int f = 0; f < 3; f++) {
                 int src = Be.l(menu, e + 4 + 4 * f) - BASE;
-                BufferedImage im = Images.indexed(w, lines, pal, false);
+                Picture im = Images.indexed(w, lines, pal, false);
                 for (int y = 0; y < lines; y++) {
                     for (int x = 0; x < w; x++) {
                         int v = 0;
@@ -246,8 +246,8 @@ final class ExeAssets {
                             v |= ((menu[k] >> (7 - (x & 7))) & 1) << p;
                         }
                         // les plans 5–7 du château restent inchangés (nuls dans la zone)
-                        int under = full.getRaster().getSample(Math.min(319, x0 + x), y0 + y, 0) & 0xe0;
-                        im.getRaster().setSample(x, y, 0, v | under);
+                        int under = full.index(Math.min(319, x0 + x), y0 + y) & 0xe0;
+                        im.setIndex(x, y, v | under);
                     }
                 }
                 String name = String.format("zone%d_image%d.png", z, f);
@@ -255,7 +255,7 @@ final class ExeAssets {
                 sb.append(String.format("%d;%d;%d;%d;%d;%d;%s%n", z, f, x0, y0, w, lines, name));
             }
         }
-        Files.writeString(dir.resolve("positions.csv"), sb);
+        TextFiles.write(dir.resolve("positions.csv"), sb);
         index.append("- château : 5 zones animées × 3 images (positions dans positions.csv) → pictures/chateau_animations/\n");
     }
 }

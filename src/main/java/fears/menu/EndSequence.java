@@ -1,7 +1,7 @@
 package fears.menu;
 
-import javax.imageio.ImageIO;
-import java.awt.image.BufferedImage;
+import fears.image.Picture;
+import fears.image.Png;
 import java.io.IOException;
 import java.nio.file.Path;
 import java.util.Arrays;
@@ -59,15 +59,15 @@ public final class EndSequence implements Scene {
     public EndSequence(MenuAssets assets, Path resources) throws IOException {
         this.program = LinkedImage.load(resources.resolve("raw").resolve("d2_0a9a00.bin"));
         this.font = new MenuText(assets);
-        BufferedImage sheet = read(resources.resolve("fin").resolve("boss_tuiles_64x64.png"));
-        tilesWidth = sheet.getWidth();
-        tiles = sheet.getRGB(0, 0, sheet.getWidth(), sheet.getHeight(), null, 0, sheet.getWidth());
+        Picture sheet = Png.read(resources.resolve("fin").resolve("boss_tuiles_64x64.png"));
+        tilesWidth = sheet.width();
+        tiles = sheet.argb();
         for (int i = 0; i < 4; i++) {
-            BufferedImage photo = read(resources.resolve("fin").resolve(
+            Picture photo = Png.read(resources.resolve("fin").resolve(
                     String.format("photo_auteur%d_128x118_affichee.png", i + 1)));
-            photoSize[0] = photo.getWidth();
-            photoSize[1] = photo.getHeight();
-            photos[i] = photo.getRGB(0, 0, photo.getWidth(), photo.getHeight(), null, 0, photo.getWidth());
+            photoSize[0] = photo.width();
+            photoSize[1] = photo.height();
+            photos[i] = photo.argb();
         }
         // L010136 : l'écran de départ.
         for (int t = 5; t >= 0; t--) {
@@ -76,14 +76,6 @@ public final class EndSequence implements Scene {
         placeTile(6);
         placeTile(9);
         placeTile(11);
-    }
-
-    private static BufferedImage read(Path file) throws IOException {
-        BufferedImage image = ImageIO.read(file.toFile());
-        if (image == null) {
-            throw new IOException("image illisible : " + file);
-        }
-        return image;
     }
 
     /** Fini quand le joueur clique pendant le générique (l'original ne rend jamais la main). */

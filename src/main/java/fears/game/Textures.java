@@ -6,8 +6,9 @@ import com.jme3.texture.Texture2D;
 import com.jme3.texture.image.ColorSpace;
 import com.jme3.util.BufferUtils;
 
-import javax.imageio.ImageIO;
-import java.awt.image.BufferedImage;
+import fears.image.Picture;
+import fears.image.Png;
+
 import java.io.IOException;
 import java.nio.ByteBuffer;
 import java.nio.file.Path;
@@ -20,11 +21,7 @@ final class Textures {
 
     /** Les pixels d'un PNG en 0xAARRGGBB, ligne par ligne depuis le haut. */
     static int[] argb(Path file) throws IOException {
-        BufferedImage source = ImageIO.read(file.toFile());
-        if (source == null) {
-            throw new IOException("image illisible : " + file);
-        }
-        return source.getRGB(0, 0, source.getWidth(), source.getHeight(), null, 0, source.getWidth());
+        return Png.read(file).argb();
     }
 
     /** La couleur la plus fréquente d'une image (0xRRGGBB), comme le moteur la calcule (0x14DC8). */
@@ -56,11 +53,11 @@ final class Textures {
 
     /** Les index de couleur d'un PNG indexé, ligne par ligne depuis le haut. */
     static int[] indices(Path file) throws IOException {
-        BufferedImage source = ImageIO.read(file.toFile());
-        if (source == null || !(source.getColorModel() instanceof java.awt.image.IndexColorModel)) {
+        Picture source = Png.read(file);
+        if (!source.isIndexed()) {
             throw new IOException("image indexée attendue : " + file);
         }
-        return source.getRaster().getPixels(0, 0, source.getWidth(), source.getHeight(), (int[]) null);
+        return source.indices();
     }
 
     /**
@@ -68,16 +65,13 @@ final class Textures {
      * retrouve en v = 1.
      */
     static Texture2D load(Path file) throws IOException {
-        BufferedImage source = ImageIO.read(file.toFile());
-        if (source == null) {
-            throw new IOException("image illisible : " + file);
-        }
-        int w = source.getWidth();
-        int h = source.getHeight();
+        Picture source = Png.read(file);
+        int w = source.width();
+        int h = source.height();
         ByteBuffer pixels = BufferUtils.createByteBuffer(w * h * 4);
         for (int y = h - 1; y >= 0; y--) {
             for (int x = 0; x < w; x++) {
-                int argb = source.getRGB(x, y);
+                int argb = source.argb(x, y);
                 pixels.put((byte) (argb >> 16)).put((byte) (argb >> 8)).put((byte) argb)
                         .put((byte) (argb >>> 24));
             }

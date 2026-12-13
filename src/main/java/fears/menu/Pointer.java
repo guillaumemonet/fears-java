@@ -38,6 +38,13 @@ public final class Pointer {
         this.y = clamp(y, MAX_Y);
     }
 
+    /** Écran tactile : le pointeur saute là où le doigt touche. */
+    public void place(double x, double y) {
+        pendingDx = 0;
+        pendingDy = 0;
+        set((int) x, (int) y);
+    }
+
     /** Déplacement de la souris, en pixels hires (x) et en lignes (y). */
     public void move(double dx, double dy) {
         pendingDx += dx;

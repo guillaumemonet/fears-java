@@ -1,5 +1,6 @@
 package fears.extract;
 
+import fears.io.TextFiles;
 import java.io.IOException;
 import java.nio.file.*;
 import java.util.*;
@@ -232,9 +233,9 @@ public final class HunkFile {
                 }
             }
         }
-        Files.writeString(dir.resolve(name + "_relocs.txt"), rel);
+        TextFiles.write(dir.resolve(name + "_relocs.txt"), rel);
         sb.append(String.format("hunks:%s%n", String.join(",", hunks.stream()
                 .map(h -> String.format("%s@%x+%x", h.typeName(), h.base, h.data.length)).toList())));
-        Files.writeString(dir.resolve(name + "_hunks.txt"), sb);
+        TextFiles.write(dir.resolve(name + "_hunks.txt"), sb);
     }
 }

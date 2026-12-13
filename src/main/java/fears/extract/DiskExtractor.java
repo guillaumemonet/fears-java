@@ -1,5 +1,6 @@
 package fears.extract;
 
+import fears.io.TextFiles;
 import java.io.IOException;
 import java.nio.file.*;
 import java.security.MessageDigest;
@@ -110,6 +111,6 @@ public final class DiskExtractor {
                         c.packed() ? "packed" : "brut", c.flags(), c.data().length, file);
             }
         }
-        Files.writeString(outDir.resolve("manifest.csv"), manifest);
+        TextFiles.write(outDir.resolve("manifest.csv"), manifest);
     }
 }

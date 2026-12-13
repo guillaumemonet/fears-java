@@ -1,6 +1,6 @@
 package fears.extract;
 
-import java.awt.image.BufferedImage;
+import fears.image.Picture;
 import java.io.IOException;
 import java.nio.file.*;
 
@@ -93,7 +93,7 @@ final class EngineAssets {
             for (int c = 0; c < 15; c++) {
                 pal[c + 1] = rgb24(Be.w(img, po + 2 * c), Be.w(img, po + 30 + 2 * c));
             }
-            BufferedImage im = Images.indexed(128, WEAPON_LINES, pal, true);
+            Picture im = Images.indexed(128, WEAPON_LINES, pal, true);
             int base = at(WEAPON_FRAMES) + f * WEAPON_FRAME_SIZE;
             for (int y = 0; y < WEAPON_LINES; y++) {
                 int[] px = new int[128];
@@ -103,7 +103,7 @@ final class EngineAssets {
                     spriteLine(even, px, half * 64, 0);
                     spriteLine(odd, px, half * 64, 2);
                 }
-                im.getRaster().setPixels(0, y, 128, 1, px);
+                im.setIndices(0, y, 128, 1, px);
             }
             Images.write(im, wd.resolve(String.format("arme_%02d.png", f)));
         }
@@ -123,11 +123,11 @@ final class EngineAssets {
             for (int c = 1; c < 4; c++) {
                 pal[c] = cols[pairBase + c];
             }
-            BufferedImage im = Images.indexed(64, 106, pal, true);
+            Picture im = Images.indexed(64, 106, pal, true);
             for (int y = 0; y < 106; y++) {
                 int[] px = new int[64];
                 spriteLine(at(s[0]) + 16 + y * 16, px, 0, 0);
-                im.getRaster().setPixels(0, y, 64, 1, px);
+                im.setIndices(0, y, 64, 1, px);
             }
             Images.write(im, dir.resolve(String.format("hud_sprite%d_%05x.png", num, s[0])));
         }
@@ -141,34 +141,34 @@ final class EngineAssets {
         System.arraycopy(mono, 0, p2, 0, 2);
         System.arraycopy(four, 0, p4, 0, 4);
         // Grands chiffres : 10 × 16×32, 1 plan, 64 octets chacun
-        BufferedImage big = Images.indexed(160, 32, p2, true);
+        Picture big = Images.indexed(160, 32, p2, true);
         for (int d = 0; d < 10; d++) {
             for (int y = 0; y < 32; y++) {
                 int w = Be.w(img, at(0x1C668) + d * 64 + y * 2);
                 for (int x = 0; x < 16; x++) {
-                    big.getRaster().setSample(d * 16 + x, y, 0, (w >> (15 - x)) & 1);
+                    big.setIndex(d * 16 + x, y, (w >> (15 - x)) & 1);
                 }
             }
         }
         Images.write(big, dir.resolve("chiffres_16x32.png"));
         // Petits chiffres : 80×7, 2 plans (10 octets plan A puis 10 octets plan B par ligne)
-        BufferedImage small = Images.indexed(80, 7, p4, true);
+        Picture small = Images.indexed(80, 7, p4, true);
         for (int y = 0; y < 7; y++) {
             for (int x = 0; x < 80; x++) {
                 int o = at(0x1CF08) + y * 20 + (x >> 3);
                 int bit = 7 - (x & 7);
                 int v = ((img[o] >> bit) & 1) | ((img[o + 10] >> bit) & 1) << 1;
-                small.getRaster().setSample(x, y, 0, v);
+                small.setIndex(x, y, v);
             }
         }
         Images.write(small, dir.resolve("chiffres_8x7.png"));
         // Noms d'armes : 5 × 2 variantes, 64×7, lignes de sprite 2 plans
-        BufferedImage names = Images.indexed(128, 35, p4, true);
+        Picture names = Images.indexed(128, 35, p4, true);
         for (int n = 0; n < 10; n++) {
             for (int y = 0; y < 7; y++) {
                 int[] px = new int[64];
                 spriteLine(at(0x1C8E8) + n * 0x70 + y * 16, px, 0, 0);
-                names.getRaster().setPixels((n % 2) * 64, (n / 2) * 7 + y, 64, 1, px);
+                names.setIndices((n % 2) * 64, (n / 2) * 7 + y, 64, 1, px);
             }
         }
         Images.write(names, dir.resolve("noms_armes.png"));
@@ -179,12 +179,12 @@ final class EngineAssets {
         int[] p2 = new int[256];
         p2[1] = 0xccccdd;
         int[] addrs = {0x20018, 0x201B0, 0x202C8};
-        BufferedImage im = Images.indexed(320, 7 * addrs.length + 2 * (addrs.length - 1), p2, false);
+        Picture im = Images.indexed(320, 7 * addrs.length + 2 * (addrs.length - 1), p2, false);
         for (int m = 0; m < addrs.length; m++) {
             for (int y = 0; y < 7; y++) {
                 for (int x = 0; x < 320; x++) {
                     int o = at(addrs[m]) + y * 40 + (x >> 3);
-                    im.getRaster().setSample(x, m * 9 + y, 0, (img[o] >> (7 - (x & 7))) & 1);
+                    im.setIndex(x, m * 9 + y, (img[o] >> (7 - (x & 7))) & 1);
                 }
             }
         }
@@ -192,12 +192,12 @@ final class EngineAssets {
         index.append("- moteur : messages hires (PRESS MOUSE…, WAITING…, LINK ERROR) → engine/messages_hires.png\n");
     }
 
-    static BufferedImage paletteSheet(int[] pal) {
-        BufferedImage img = Images.indexed(128, 128, pal, false);
+    static Picture paletteSheet(int[] pal) {
+        Picture img = Images.indexed(128, 128, pal, false);
         for (int i = 0; i < 256; i++) {
             for (int y = 0; y < 8; y++) {
                 for (int x = 0; x < 8; x++) {
-                    img.getRaster().setSample((i % 16) * 8 + x, (i / 16) * 8 + y, 0, i);
+                    img.setIndex((i % 16) * 8 + x, (i / 16) * 8 + y, i);
                 }
             }
         }

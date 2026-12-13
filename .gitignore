@@ -2,3 +2,7 @@ build/
 .gradle/
 *.adf
 *.zip
+local.properties
+keystore.properties
+*.jks
+*.keystore

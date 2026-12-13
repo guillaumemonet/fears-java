@@ -44,6 +44,7 @@ final class FrontEndState extends BaseAppState implements RawInputListener {
     private boolean keyRight;
     private boolean mouseFire;
     private boolean keyFire;
+    private final TouchPointer touch = new TouchPointer();
 
     /**
      * @param onAction reçoit les choix du menu qui mènent hors des écrans d'avant le jeu
@@ -80,6 +81,7 @@ final class FrontEndState extends BaseAppState implements RawInputListener {
         music.stop();
         mouseFire = false;
         keyFire = false;
+        touch.release();
     }
 
     @Override
@@ -117,7 +119,7 @@ final class FrontEndState extends BaseAppState implements RawInputListener {
     private void vbl() {
         Scene scene = frontEnd.scene();
         scene.setJoystick(keyUp, keyDown, keyLeft, keyRight);
-        scene.setFire(mouseFire || keyFire);
+        scene.setFire(mouseFire || keyFire | touch.fire());
         frontEnd.tick();
         if (frontEnd.musicPlaying()) {
             music.play();
@@ -196,5 +198,6 @@ final class FrontEndState extends BaseAppState implements RawInputListener {
 
     @Override
     public void onTouchEvent(TouchEvent event) {
+        touch.onTouch(event, view, getApplication().getCamera(), frontEnd.scene());
     }
 }

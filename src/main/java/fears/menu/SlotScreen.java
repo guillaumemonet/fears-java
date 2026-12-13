@@ -104,6 +104,11 @@ public final class SlotScreen implements Scene {
     }
 
     @Override
+    public void placePointer(double x, double y) {
+        pointer.place(x, y);
+    }
+
+    @Override
     public void setJoystick(boolean up, boolean down, boolean left, boolean right) {
         pointer.joystick(up, down, left, right);
     }

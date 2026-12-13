@@ -120,6 +120,8 @@ final class GameState extends BaseAppState implements RawInputListener {
     private ScreenView mapView;
     private boolean mapOpen;
     private boolean tab;
+    /** Android : stick, regard et boutons à l'écran ; null sur PC. */
+    private final TouchControls touch = TouchControls.wanted() ? new TouchControls() : null;
     /** Toutes les touches de sortie ont été relâchées depuis l'ouverture (ou la fermeture). */
     private boolean mapReleased;
     private boolean closingWait;
@@ -459,6 +461,10 @@ final class GameState extends BaseAppState implements RawInputListener {
             hudView.attach(app.getGuiNode(), app.getAssetManager());
             frame(app.getCamera());
         }
+        if (touch != null) {
+            touch.attach(app.getGuiNode(), app.getAssetManager(), app.getCamera().getWidth(),
+                    app.getCamera().getHeight());
+        }
         placeCamera();
     }
 
@@ -474,6 +480,9 @@ final class GameState extends BaseAppState implements RawInputListener {
             mapOpen = false;
         }
         app.getCamera().setViewPort(0, 1, 0, 1);
+        if (touch != null) {
+            touch.detach();
+        }
         app.getInputManager().removeRawInputListener(this);
         if (sounds != null) {
             sounds.stopAll();
@@ -543,13 +552,54 @@ final class GameState extends BaseAppState implements RawInputListener {
             }
             System.arraycopy(currentView, 0, previousView, 0, 4);
         }
+        if (touch != null) {
+            applyTouch();
+        }
         vblLogic();
+        if (touch != null) {
+            touch.endVbl();
+        }
         if (player != null) {
             if (viewKnown) {
                 snapshotView(currentView);
             } else {
                 resetView();        // réapparition pendant la VBL : pas de glissé
             }
+        }
+    }
+
+    /**
+     * Les commandes tactiles tiennent lieu de clavier et de souris : sur le téléphone, elles
+     * remplacent leur état à chaque VBL.
+     */
+    private void applyTouch() {
+        touch.vbl();
+        forward = touch.forward();
+        back = touch.back();
+        run = touch.run();
+        // Stick : 2 unités d'angle par compte de souris, la vitesse des flèches × 1,5 à fond.
+        mouseTurn += touch.turn() * Player.TURN * 1.5f / 2;
+        fire = touch.fire();
+        activate = touch.action();
+        tab = touch.map();
+        // Une demi-largeur d'écran fait un quart de tour : 1/6° par compte de souris.
+        float counts = 1080f / Math.max(1f, touch.width());
+        mouseTurn += touch.takeLookX() * counts;
+        float up = touch.takeLookY() * counts;
+        if (FREE_LOOK) {
+            pitch = Math.max(-MAX_PITCH, Math.min(MAX_PITCH, pitch + up / 6.0));
+        }
+        if (touch.weaponPressed() && weapons != null) {
+            for (int i = 1; i <= Weapons.CHAINSAW; i++) {
+                int w = (weapons.weapon() + i) % (Weapons.CHAINSAW + 1);
+                if (weapons.owned(w)) {
+                    weapons.select(w);
+                    break;
+                }
+            }
+        }
+        if (touch.menuPressed()) {
+            getApplication().enqueue(onQuit::run);
         }
     }
 
@@ -887,5 +937,8 @@ final class GameState extends BaseAppState implements RawInputListener {
 
     @Override
     public void onTouchEvent(TouchEvent event) {
+        if (touch != null) {
+            touch.onTouch(event);
+        }
     }
 }

@@ -1,9 +1,7 @@
 package fears.menu;
 
-import javax.imageio.ImageIO;
-import java.awt.image.BufferedImage;
-import java.awt.image.IndexColorModel;
-import java.awt.image.Raster;
+import fears.image.Picture;
+import fears.image.Png;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -63,12 +61,11 @@ public final class MenuAssets {
                 bomb[y][x] = bombIndex[y][x] != 0;
             }
         }
-        BufferedImage pointerImage = read(menu.resolve("pointeur_16x17.png"));
+        Picture pointerImage = read(menu.resolve("pointeur_16x17.png"));
         int[][] pointer = indices(pointerImage);
         int[] pointerColors = new int[4];
-        IndexColorModel model = (IndexColorModel) pointerImage.getColorModel();
         for (int i = 0; i < 4; i++) {
-            pointerColors[i] = model.getRGB(i) & 0xFFFFFF;
+            pointerColors[i] = pointerImage.paletteArgb(i) & 0xFFFFFF;
         }
         LinkedImage program = LinkedImage.load(resources.resolve("raw").resolve("d1_000400.bin"));
         int[][] logo = indices(read(menu.resolve("logo_fears_320x191.png")));
@@ -85,35 +82,30 @@ public final class MenuAssets {
         return assets;
     }
 
-    private static BufferedImage read(Path file) throws IOException {
+    private static Picture read(Path file) throws IOException {
         if (!Files.isRegularFile(file)) {
             throw new IOException("ressource manquante : " + file);
         }
-        BufferedImage image = ImageIO.read(file.toFile());
-        if (image == null) {
-            throw new IOException("image illisible : " + file);
-        }
-        return image;
+        return Png.read(file);
     }
 
     /** Les index de palette d'une image indexée, ligne par ligne. */
-    private static int[][] indices(BufferedImage image) throws IOException {
-        if (!(image.getColorModel() instanceof IndexColorModel)) {
+    private static int[][] indices(Picture image) throws IOException {
+        if (!image.isIndexed()) {
             throw new IOException("image non indexée");
         }
-        Raster raster = image.getRaster();
-        int[][] out = new int[image.getHeight()][image.getWidth()];
+        int[][] out = new int[image.height()][image.width()];
         for (int y = 0; y < out.length; y++) {
-            raster.getPixels(0, y, image.getWidth(), 1, out[y]);
+            image.indices(0, y, image.width(), 1, out[y]);
         }
         return out;
     }
 
     /** La planche de palette de l'extracteur : 16 cases de 8×8 par ligne, 16 lignes. */
-    private static int[] readPaletteSheet(BufferedImage sheet) {
+    private static int[] readPaletteSheet(Picture sheet) {
         int[] palette = new int[256];
         for (int i = 0; i < 256; i++) {
-            palette[i] = sheet.getRGB((i % 16) * 8 + 4, (i / 16) * 8 + 4) & 0xFFFFFF;
+            palette[i] = sheet.argb((i % 16) * 8 + 4, (i / 16) * 8 + 4) & 0xFFFFFF;
         }
         return palette;
     }

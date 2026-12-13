@@ -16,7 +16,7 @@ import java.util.stream.Stream;
  *
  * <p>{@code -Dfears.niveau=N} lance directement le niveau N, sans passer par le menu.
  */
-final class FearsApp extends SimpleApplication {
+public final class FearsApp extends SimpleApplication {
 
     private final Path resources;
     private FrontEndState frontEndState;
@@ -34,6 +34,24 @@ final class FearsApp extends SimpleApplication {
     /** Capture demandée par {@code -Dfears.capture=<fichier.png>}, prise au bout de quatre secondes. */
     private final String capture = System.getProperty("fears.capture");
     private float captureDelay = Float.parseFloat(System.getProperty("fears.capture.delay", "4"));
+
+    /**
+     * Pour Android : l'activité jME crée l'application par réflexion, après avoir rangé le
+     * chemin du cache dans {@code fears.ressources} et l'extraction faite.
+     */
+    public FearsApp() {
+        this(Resources.cacheDirectory());
+    }
+
+    /**
+     * Les couleurs Amiga s'affichent telles quelles : pas de correction gamma, quel que soit le
+     * lanceur (sur Android, c'est l'activité jME qui fournit les réglages).
+     */
+    @Override
+    public void setSettings(com.jme3.system.AppSettings settings) {
+        settings.setGammaCorrection(false);
+        super.setSettings(settings);
+    }
 
     FearsApp(Path resources) {
         // Ni caméra libre, ni statistiques : le jeu gère lui-même ses écrans.
@@ -276,8 +294,26 @@ final class FearsApp extends SimpleApplication {
         }
     }
 
+    /** {@code -Dfears.perf=true} (toujours sur Android) : images par seconde dans le journal. */
+    private final boolean perf = Boolean.getBoolean("fears.perf")
+            || com.jme3.system.JmeSystem.getPlatform().getOs() == com.jme3.system.Platform.Os.Android;
+    private float perfTime;
+    private int perfFrames;
+    private float perfWorst;
+
     @Override
     public void simpleUpdate(float tpf) {
+        if (perf) {
+            perfTime += tpf;
+            perfFrames++;
+            perfWorst = Math.max(perfWorst, tpf);
+            if (perfTime >= 5) {
+                System.out.printf("Images/s : %.1f (pire image %.0f ms)%n", perfFrames / perfTime, perfWorst * 1000);
+                perfTime = 0;
+                perfFrames = 0;
+                perfWorst = 0;
+            }
+        }
         if (capture != null && captureDelay > 0) {
             captureDelay -= tpf;
             if (captureDelay <= 0) {
@@ -295,17 +331,16 @@ final class FearsApp extends SimpleApplication {
         int h = cam.getHeight();
         java.nio.ByteBuffer pixels = com.jme3.util.BufferUtils.createByteBuffer(w * h * 4);
         renderer.readFrameBufferWithFormat(null, pixels, com.jme3.texture.Image.Format.RGBA8);
-        java.awt.image.BufferedImage image = new java.awt.image.BufferedImage(w, h,
-                java.awt.image.BufferedImage.TYPE_INT_RGB);
+        fears.image.Picture image = fears.image.Picture.rgb(w, h);
         for (int y = 0; y < h; y++) {
             for (int x = 0; x < w; x++) {
                 int at = ((h - 1 - y) * w + x) * 4;
-                image.setRGB(x, y, ((pixels.get(at) & 0xFF) << 16) | ((pixels.get(at + 1) & 0xFF) << 8)
+                image.setArgb(x, y, ((pixels.get(at) & 0xFF) << 16) | ((pixels.get(at + 1) & 0xFF) << 8)
                         | (pixels.get(at + 2) & 0xFF));
             }
         }
         try {
-            javax.imageio.ImageIO.write(image, "png", file.toFile());
+            fears.image.Png.write(image, file);
             System.out.println("Capture : " + file.toAbsolutePath());
         } catch (IOException e) {
             System.err.println("Capture impossible : " + e.getMessage());

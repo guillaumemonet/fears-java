@@ -53,16 +53,30 @@ l'Amiga les affichait.
 
 ## Jouer sans rien installer
 
-Chaque [release](https://github.com/guillaumemonet/fears-java/releases) fournit une archive
-`fears-<version>-windows-x64.zip` : décompressez-la et lancez `Fears.exe`, qui porte son propre
-Java. Il faut les deux disquettes du jeu d'origine (ADF, ou les zip qui les contiennent) : posez-les
-dans `~/.fears/adf`, ou laissez le jeu vous demander leur dossier au premier lancement.
+Chaque [release](https://github.com/guillaumemonet/fears-java/releases) fournit :
+
+- **Windows** : `fears-<version>-windows-x64.zip`. Décompressez-la et lancez `Fears.exe`, qui
+  porte son propre Java.
+- **Android** (8.0 et plus) : `fears-<version>-android.apk`. Installez-le (autorisez
+  l'installation depuis des sources inconnues). On joue en paysage, avec des commandes à l'écran.
+
+Il faut les deux disquettes du jeu d'origine (ADF, ou les zip qui les contiennent). Au premier
+lancement, s'il ne les trouve pas, le jeu propose deux choix : **les télécharger depuis
+[Amiga Museum](https://amigamuseum.emu-france.info/)** (1,7 Mo), ou **choisir vos propres
+fichiers**. Sur PC, vous pouvez aussi les poser à l'avance dans `~/.fears/adf`.
 
 ## Construire
 
 ```
-./gradlew packageZip      # paquet autonome dans build/distributions/
+./gradlew packageZip                # paquet Windows autonome dans build/distributions/
+./gradlew :android:assembleRelease  # APK Android dans android/build/outputs/apk/release/
 ```
+
+Le module `android` n'est configuré que si un SDK Android est connu (`sdk.dir` dans
+`local.properties`, ou `ANDROID_HOME`). Il compile les mêmes sources que le jeu PC
+(`src/main/java`) ; seul le lanceur PC vit à part (`src/desktop/java`). L'APK release est signé
+avec la clé décrite dans `keystore.properties` (hors dépôt) ; sans lui, avec la clé de débogage.
+Pour jouer, prenez l'APK release : celui de débogage tourne une vingtaine de fois moins vite.
 
 ## Lancer depuis les sources
 
@@ -113,6 +127,17 @@ quitter.
 
 Sur Amiga, Entrée faisait courir et Maj tirer.
 
+**Android** : dans les menus, touchez là où vous cliqueriez. En jeu :
+
+| Commande | Action |
+|---|---|
+| moitié gauche : stick sous le pouce | avant / arrière (poussé à fond : courir), gauche / droite : tourner |
+| moitié droite : glisser | tourner, lever et baisser le regard |
+| TIR (glisser dessus pour viser) | tirer |
+| ACTION | portes, interrupteurs, sortie |
+| ARME | arme suivante |
+| CARTE / MENU | carte / retour au menu (aussi le bouton Retour) |
+
 ## Structure
 
 | Paquet | Rôle |
@@ -122,7 +147,9 @@ Sur Amiga, Entrée faisait courir et Maj tirer.
 | `fears.menu` | intro, présentation, menu, statistiques, château, game over — Java pur, testable sans fenêtre |
 | `fears.engine` | moteur : joueur, collisions, portes, objets, aliens, armes, HUD — Java pur |
 | `fears.audio` | lecteur ProTracker (musiques du menu et du game over) |
-| `fears.game` | coquille jMonkeyEngine : fenêtre, 3D, entrées, son |
+| `fears.game` | coquille jMonkeyEngine : fenêtre, 3D, entrées (clavier, souris, tactile), son |
+| `fears.image` | lecture et écriture PNG en Java pur (sans AWT, pour Android) |
+| `android/` | application Android : téléchargement ou choix des disquettes, activité jMonkeyEngine |
 
 `gradle test` vérifie le portage contre les données d'origine (s'il trouve les ressources
 extraites) et écrit des images de contrôle dans `build/`.
@@ -165,7 +192,7 @@ Ce projet nécessite des fichiers du jeu d'origine, comme les deux disquettes du
 
 Chaque utilisateur doit se procurer et fournir ses propres fichiers de jeu auprès d'une source légalement autorisée. Avant de télécharger ou d'utiliser ce moteur, l'utilisateur doit confirmer qu'il possède une copie du jeu d'origine obtenue légalement.
 
-Au premier lancement, le jeu demande leur dossier et en extrait une fois pour toutes les ressources. Les captures d'écran montrent le portage en fonctionnement.
+Au premier lancement, le jeu les demande (leur dossier, ou un téléchargement depuis Amiga Museum si l'utilisateur le choisit) et en extrait une fois pour toutes les ressources. Les captures d'écran montrent le portage en fonctionnement.
 
 Eloane Studio n'héberge, ne distribue ni ne fournit de copies non autorisées de données de jeu protégées par le droit d'auteur.
 

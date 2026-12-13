@@ -1,8 +1,7 @@
 package fears.menu;
 
-import javax.imageio.ImageIO;
-import java.awt.image.BufferedImage;
-import java.awt.image.IndexColorModel;
+import fears.image.Picture;
+import fears.image.Png;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -74,11 +73,10 @@ public final class CastleScreen implements Scene {
     public CastleScreen(MenuAssets assets, Path resources, int level) throws IOException {
         this.program = assets.program;
         Path pictures = resources.resolve("pictures");
-        BufferedImage picture = read(pictures.resolve("d1_00d7ec_chateau_320x512.png"));
-        picture.getRaster().getPixels(0, 0, WIDTH, PICTURE_HEIGHT, castle);
-        IndexColorModel model = (IndexColorModel) picture.getColorModel();
-        for (int i = 0; i < Math.min(256, model.getMapSize()); i++) {
-            palette[i] = model.getRGB(i) & 0xFFFFFF;
+        Picture picture = read(pictures.resolve("d1_00d7ec_chateau_320x512.png"));
+        picture.indices(0, 0, WIDTH, PICTURE_HEIGHT, castle);
+        for (int i = 0; i < Math.min(256, picture.paletteSize()); i++) {
+            palette[i] = picture.paletteArgb(i) & 0xFFFFFF;
         }
         Path animations = pictures.resolve("chateau_animations");
         List<String> rows = Files.readAllLines(animations.resolve("positions.csv"));
@@ -95,8 +93,8 @@ public final class CastleScreen implements Scene {
                     y = Integer.parseInt(f[3]);
                     w = Integer.parseInt(f[4]);
                     h = Integer.parseInt(f[5]);
-                    BufferedImage image = read(animations.resolve(f[6]));
-                    images[Integer.parseInt(f[1])] = image.getRaster().getPixels(0, 0, w, h, (int[]) null);
+                    Picture image = read(animations.resolve(f[6]));
+                    images[Integer.parseInt(f[1])] = image.indices(0, 0, w, h, null);
                 }
             }
             zones.add(new Zone(x, y, images, w, h));
@@ -117,9 +115,9 @@ public final class CastleScreen implements Scene {
         }
     }
 
-    private static BufferedImage read(Path file) throws IOException {
-        BufferedImage image = ImageIO.read(file.toFile());
-        if (image == null || !(image.getColorModel() instanceof IndexColorModel)) {
+    private static Picture read(Path file) throws IOException {
+        Picture image = Png.read(file);
+        if (!image.isIndexed()) {
             throw new IOException("image indexée attendue : " + file);
         }
         return image;

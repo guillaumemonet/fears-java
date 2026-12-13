@@ -1,7 +1,7 @@
 package fears.menu;
 
-import javax.imageio.ImageIO;
-import java.awt.image.BufferedImage;
+import fears.image.Png;
+
 import java.io.IOException;
 import java.nio.file.Path;
 
@@ -25,11 +25,8 @@ public final class GameOverScreen implements Scene {
     private boolean fire;
 
     public GameOverScreen(Path resources) throws IOException {
-        BufferedImage picture = ImageIO.read(resources.resolve("gameover").resolve("game_over_320x256.png").toFile());
-        if (picture == null) {
-            throw new IOException("image de game over illisible");
-        }
-        image = picture.getRGB(0, 0, WIDTH, HEIGHT, null, 0, WIDTH);
+        image = Png.read(resources.resolve("gameover").resolve("game_over_320x256.png"))
+                .argb(0, 0, WIDTH, HEIGHT, null);
     }
 
     public boolean finished() {

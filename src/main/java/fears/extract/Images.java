@@ -1,10 +1,10 @@
 package fears.extract;
 
-import java.awt.image.BufferedImage;
-import java.awt.image.IndexColorModel;
+import fears.image.Picture;
+import fears.image.Png;
+
 import java.io.IOException;
 import java.nio.file.Path;
-import javax.imageio.ImageIO;
 
 /** Outils d'image : palettes Amiga et écriture PNG indexée. */
 final class Images {
@@ -31,28 +31,20 @@ final class Images {
         return p;
     }
 
-    static BufferedImage indexed(int w, int h, int[] pal, boolean transparent0) {
-        byte[] r = new byte[256], g = new byte[256], b = new byte[256], a = new byte[256];
-        for (int i = 0; i < 256; i++) {
-            r[i] = (byte) (pal[i] >> 16);
-            g[i] = (byte) (pal[i] >> 8);
-            b[i] = (byte) pal[i];
-            a[i] = (byte) (transparent0 && i == 0 ? 0 : 255);
-        }
-        IndexColorModel cm = new IndexColorModel(8, 256, r, g, b, a);
-        return new BufferedImage(w, h, BufferedImage.TYPE_BYTE_INDEXED, cm);
+    /** Image indexée 8 bits, palette de 256 couleurs opaques ; l'index 0 transparent si demandé. */
+    static Picture indexed(int w, int h, int[] pal, boolean transparent0) {
+        return Picture.indexed(w, h, pal, transparent0);
     }
 
     /** Copie {@code w*h} pixels 8 bits (ligne par ligne) depuis {@code src[off]} vers l'image en (x, y). */
-    static void blit(BufferedImage img, byte[] src, int off, int w, int h, int x, int y) {
-        var raster = img.getRaster();
+    static void blit(Picture img, byte[] src, int off, int w, int h, int x, int y) {
         int[] row = new int[w];
         for (int j = 0; j < h; j++) {
             for (int i = 0; i < w; i++) {
                 int k = off + j * w + i;
                 row[i] = k < src.length ? src[k] & 0xff : 0;
             }
-            raster.setPixels(x, y + j, w, 1, row);
+            img.setIndices(x, y + j, w, 1, row);
         }
     }
 
@@ -60,24 +52,23 @@ final class Images {
      * Copie une image rangée <em>par colonnes</em> ({@code src[off + x·h + y]}), comme le
      * moteur range les objets 32×32 (MOTEUR.md, rendu §6.4 : texel(u,v) = img[u·32 + v]).
      */
-    static void blitColumns(BufferedImage img, byte[] src, int off, int w, int h, int x, int y) {
-        var raster = img.getRaster();
+    static void blitColumns(Picture img, byte[] src, int off, int w, int h, int x, int y) {
         for (int i = 0; i < w; i++) {
             for (int j = 0; j < h; j++) {
                 int k = off + i * h + j;
-                raster.setSample(x + i, y + j, 0, k < src.length ? src[k] & 0xff : 0);
+                img.setIndex(x + i, y + j, k < src.length ? src[k] & 0xff : 0);
             }
         }
     }
 
-    static void write(BufferedImage img, Path p) throws IOException {
-        ImageIO.write(img, "png", p.toFile());
+    static void write(Picture img, Path p) throws IOException {
+        Png.write(img, p);
     }
 
     /** Planche de tuiles carrées {@code tile×tile} prises à la suite dans {@code src}. */
-    static BufferedImage tileSheet(byte[] src, int off, int count, int tile, int cols, int[] pal, boolean transparent0) {
+    static Picture tileSheet(byte[] src, int off, int count, int tile, int cols, int[] pal, boolean transparent0) {
         int rows = (count + cols - 1) / cols;
-        BufferedImage img = indexed(cols * tile, rows * tile, pal, transparent0);
+        Picture img = indexed(cols * tile, rows * tile, pal, transparent0);
         for (int t = 0; t < count; t++) {
             blit(img, src, off + t * tile * tile, tile, tile, (t % cols) * tile, (t / cols) * tile);
         }

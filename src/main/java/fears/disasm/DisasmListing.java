@@ -1,5 +1,6 @@
 package fears.disasm;
 
+import fears.io.TextFiles;
 import fears.extract.HunkFile;
 import java.io.IOException;
 import java.nio.file.*;
@@ -325,7 +326,7 @@ public final class DisasmListing {
         HunkFile hf = HunkFile.parse(exe);
         DisasmListing l = new DisasmListing(hf, 0x10000);
         l.analyze();
-        Files.writeString(out, l.render(title));
+        TextFiles.write(out, l.render(title));
         return l.code.size();
     }
 

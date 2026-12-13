@@ -3,7 +3,7 @@ plugins {
 }
 
 group = "fears"
-version = "0.1.1"
+version = "0.2.0"
 
 val jmeVersion = "3.9.0-stable"
 
@@ -14,6 +14,14 @@ repositories {
 java {
     toolchain {
         languageVersion.set(JavaLanguageVersion.of(21))
+    }
+}
+
+// Le lanceur PC (fenêtre, boîte de choix des disquettes en Swing) vit à part : le module
+// android reprend src/main/java tel quel, sans AWT ni Swing.
+sourceSets {
+    main {
+        java.srcDir("src/desktop/java")
     }
 }
 

@@ -53,16 +53,30 @@ the Amiga displayed them.
 
 ## Play without installing anything
 
-Each [release](https://github.com/guillaumemonet/fears-java/releases) provides an archive
-`fears-<version>-windows-x64.zip`: unzip it and run `Fears.exe`, which carries its own
-Java. You need the two disks of the original game (ADF, or the zips holding them): put them
-in `~/.fears/adf`, or let the game ask you for their folder on first start.
+Each [release](https://github.com/guillaumemonet/fears-java/releases) provides:
+
+- **Windows**: `fears-<version>-windows-x64.zip`. Unzip it and run `Fears.exe`, which carries
+  its own Java.
+- **Android** (8.0 and later): `fears-<version>-android.apk`. Install it (allow installing from
+  unknown sources). The game is played in landscape with on-screen controls.
+
+The game needs the two disks of the original game (ADF, or the zips holding them). On first
+start, if it doesn't find them, it offers two choices: **download them from
+[Amiga Museum](https://amigamuseum.emu-france.info/)** (1.7 MB), or **choose your own files**.
+On PC you can also put them in `~/.fears/adf` beforehand.
 
 ## Build
 
 ```
-./gradlew packageZip      # standalone package in build/distributions/
+./gradlew packageZip                # Windows standalone package in build/distributions/
+./gradlew :android:assembleRelease  # Android APK in android/build/outputs/apk/release/
 ```
+
+The `android` module is only configured when an Android SDK is known (`sdk.dir` in
+`local.properties`, or `ANDROID_HOME`). It compiles the same sources as the PC game
+(`src/main/java`); only the PC launcher lives apart (`src/desktop/java`). The release APK is
+signed with the key described in `keystore.properties` (not versioned); without it, with the
+debug key. Use the release APK to play: the debug one runs about 20 times slower.
 
 ## Run from source
 
@@ -113,6 +127,17 @@ quit.
 
 On the Amiga, Enter made you run and Shift fire.
 
+**Android**: in the menus, touch where you would click. In game:
+
+| Control | Action |
+|---|---|
+| left half: stick under the thumb | forward / back (fully pushed: run), left / right: turn |
+| right half: drag | turn, look up and down |
+| FIRE (drag on it to aim) | fire |
+| ACTION | doors, switches, exit |
+| WEAPON | next weapon |
+| MAP / MENU | map / back to the menu (also the Back button) |
+
 ## Structure
 
 | Package | Role |
@@ -122,7 +147,9 @@ On the Amiga, Enter made you run and Shift fire.
 | `fears.menu` | intro, presentation, menu, statistics, castle, game over — pure Java, testable without a window |
 | `fears.engine` | engine: player, collisions, doors, objects, aliens, weapons, HUD — pure Java |
 | `fears.audio` | ProTracker player (menu and game over music) |
-| `fears.game` | jMonkeyEngine shell: window, 3D, inputs, sound |
+| `fears.game` | jMonkeyEngine shell: window, 3D, inputs (keyboard, mouse, touch), sound |
+| `fears.image` | PNG reader and writer in pure Java (no AWT, for Android) |
+| `android/` | Android application: disk download or choice, jMonkeyEngine activity |
 
 `gradle test` checks the port against the original data (if it finds the extracted
 resources) and writes check images into `build/`.
@@ -165,7 +192,7 @@ This project requires original game files, such as the game's two Amiga ADF disk
 
 Users must obtain and provide their own game files from a legally authorized source. Before downloading or using this engine, users are required to confirm that they possess a legally obtained copy of the original game.
 
-On first start the game asks for their folder and extracts the resources once and for all. The screenshots show the port running.
+On first start the game asks for them (their folder, or a download from Amiga Museum at the user's request) and extracts the resources once and for all. The screenshots show the port running.
 
 Eloane Studio does not host, distribute, or provide unauthorized copies of copyrighted game assets.
 

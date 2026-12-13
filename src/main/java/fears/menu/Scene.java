@@ -21,6 +21,10 @@ public interface Scene {
     default void movePointer(double dx, double dy) {
     }
 
+    /** Écran tactile : le pointeur se pose en (x, y), en pixels de l'image ({@code width × height}). */
+    default void placePointer(double x, double y) {
+    }
+
     /** Joystick, ou flèches du clavier. */
     default void setJoystick(boolean up, boolean down, boolean left, boolean right) {
     }
