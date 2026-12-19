@@ -1,22 +1,31 @@
 package fears.game;
 
-import com.jme3.system.AppSettings;
+import static org.lwjgl.glfw.GLFW.*;
+
+import fears.audio.JavaSoundOut;
+import fears.audio.Mixer;
+import fr.eloane.kit.display.Button;
+import fr.eloane.kit.display.Geometry;
+import fr.eloane.kit.display.Mouse;
+import fr.eloane.kit.display.desktop.KitWindow;
 
 import java.io.IOException;
 import java.nio.file.Path;
 import java.util.List;
 
 /**
- * Point d'entrée du jeu.
+ * Point d'entrée du jeu sur PC : la fenêtre du kit (plein écran F11, rendus F12, résolution de
+ * la 3D F10, manettes), le son par Java Sound.
  *
  * <p>Les ressources viennent des disquettes d'origine, extraites au premier lancement (voir
  * {@link Resources}) : {@code gradle run -Dfears.adf=<répertoire des ADF>}.
+ *
+ * <p>Clavier : flèches ou Z/S (W/S) avancer et reculer, flèches gauche/droite tourner, Q/D (A/D)
+ * pas de côté, Maj courir, Ctrl tirer, Espace ouvrir, 1 à 6 l'arme, E l'arme suivante, TAB la
+ * carte, F1 à F7 l'affichage, Échap le menu. Souris (capturée au premier clic) : tourner et
+ * regarder, bouton gauche tirer, droit avancer, milieu recentrer le regard.
  */
 public final class Main {
-
-    /** Taille de fenêtre par défaut : l'écran 640×512 (lignes doublées) agrandi d'une moitié. */
-    private static final int WIDTH = 960;
-    private static final int HEIGHT = 768;
 
     private Main() {
     }
@@ -35,20 +44,43 @@ public final class Main {
             return;
         }
         System.out.println("Ressources : " + resources);
-        System.out.println("Menu : souris ou fleches pour viser, clic gauche / Entree / Espace pour choisir,"
-                + " Echap pour quitter");
 
-        AppSettings settings = new AppSettings(true);
-        settings.setTitle("Fears");
-        settings.setResolution(WIDTH, HEIGHT);
-        settings.setResizable(true);
-        settings.setVSync(true);
-        settings.setGammaCorrection(false);
-
-        FearsApp app = new FearsApp(resources);
-        app.setSettings(settings);
-        app.setShowSettings(false);
-        app.start();
+        KitWindow window = KitWindow.open("Fears", "fears", new Geometry(FearsGame.WIDTH, FearsGame.HEIGHT, 2));
+        window.bind(GLFW_KEY_W, Button.UP).bind(GLFW_KEY_Z, Button.UP)
+                .bind(GLFW_KEY_S, Button.DOWN)
+                .bind(GLFW_KEY_A, Button.L).bind(GLFW_KEY_Q, Button.L)
+                .bind(GLFW_KEY_D, Button.R)
+                .bind(GLFW_KEY_LEFT_SHIFT, Button.SELECT).bind(GLFW_KEY_RIGHT_SHIFT, Button.SELECT)
+                .bind(GLFW_KEY_SPACE, Button.FIRE2)
+                .bind(GLFW_KEY_ENTER, Button.FIRE).bind(GLFW_KEY_KP_ENTER, Button.FIRE)
+                .bind(GLFW_KEY_E, Button.X)
+                .bind(GLFW_KEY_TAB, Button.Y)
+                .bind(GLFW_KEY_ESCAPE, Button.START)
+                .bindMouse(Mouse.LEFT, Button.FIRE)
+                .bindMouse(Mouse.RIGHT, Button.UP);
+        Mixer mixer = new Mixer();
+        mixer.start(new JavaSoundOut());
+        FearsGame game;
+        try {
+            game = new FearsGame(resources, mixer, window::close);
+        } catch (IOException e) {
+            System.err.println("ERREUR : ressources du menu illisibles : " + e.getMessage());
+            System.err.println("Supprimez " + resources + " pour forcer une nouvelle extraction.");
+            mixer.close();
+            window.close();
+            System.exit(1);
+            return;
+        }
+        game.settings(window.settings());
+        game.mouse(window.mouse(), window::grabMouse);
+        window.onKey((key, scancode, pressed, mods) -> {
+            if (key >= GLFW_KEY_F1 && key <= GLFW_KEY_F7) {
+                game.key(FearsGame.KEY_F1 + key - GLFW_KEY_F1, pressed);
+            } else if (key >= GLFW_KEY_1 && key <= GLFW_KEY_6) {
+                game.key(FearsGame.KEY_WEAPON_1 + key - GLFW_KEY_1, pressed);
+            }
+        });
+        window.run(game);
     }
 
     /**

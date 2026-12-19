@@ -1,13 +1,9 @@
 package fears.game;
 
-import com.jme3.audio.AudioBuffer;
-import com.jme3.audio.AudioKey;
-import com.jme3.audio.AudioNode;
-import com.jme3.util.BufferUtils;
+import fears.audio.Mixer;
 import fears.engine.Doors;
 import fears.engine.EngineData;
 
-import java.nio.ByteBuffer;
 import java.util.HashMap;
 import java.util.Map;
 
@@ -20,51 +16,37 @@ import java.util.Map;
  */
 final class EngineSounds implements Doors.Listener, fears.engine.Aliens.Listener {
 
-    private static final double PAULA_CLOCK = 3_546_895.0;
+    static final double PAULA_CLOCK = 3_546_895.0;
     static final int DOOR_EVEN = 0x54;
     static final int DOOR_ODD = 0x60;
 
     private final EngineData data;
-    private final Map<Integer, AudioNode> nodes = new HashMap<>();
-    private AudioNode door;
+    private final Mixer mixer;
+    private final Map<Integer, Mixer.Voice> voices = new HashMap<>();
+    private Mixer.Voice door;
     /** Voie 1 (aliens) : un seul son à la fois, coupé au bout de sa durée. */
-    private final Map<String, AudioNode> alienNodes = new HashMap<>();
-    private AudioNode alienVoice;
+    private final Map<String, Mixer.Voice> alienVoices = new HashMap<>();
+    private Mixer.Voice alienVoice;
     private int alienRemaining;
 
-    EngineSounds(EngineData data) {
+    EngineSounds(EngineData data, Mixer mixer) {
         this.data = data;
+        this.mixer = mixer;
     }
 
-    /** Joue le son désigné par son décalage dans la table ; renvoie son nœud, ou null. */
-    AudioNode play(int offset) {
-        AudioNode node = nodes.computeIfAbsent(offset, this::create);
-        if (node != null) {
-            node.stop();
-            node.play();
-        }
-        return node;
+    /** Joue le son désigné par son décalage dans la table ; renvoie sa voix, ou null. */
+    Mixer.Voice play(int offset) {
+        Mixer.Voice voice = voices.computeIfAbsent(offset, this::create);
+        mixer.play(voice);
+        return voice;
     }
 
-    private AudioNode create(int offset) {
+    private Mixer.Voice create(int offset) {
         EngineData.Sound sound = data.sound(offset);
         if (sound == null || sound.pcm().length == 0 || sound.period() == 0) {
             return null;
         }
-        // OpenAL attend du 8 bits non signé.
-        ByteBuffer pcm = BufferUtils.createByteBuffer(sound.pcm().length);
-        for (byte b : sound.pcm()) {
-            pcm.put((byte) (b + 128));
-        }
-        pcm.flip();
-        AudioBuffer buffer = new AudioBuffer();
-        buffer.setupFormat(1, 8, (int) Math.round(PAULA_CLOCK / sound.period()));
-        buffer.updateData(pcm);
-        AudioNode node = new AudioNode(buffer, new AudioKey("son-" + Integer.toHexString(offset)));
-        node.setPositional(false);
-        node.setLooping(false);
-        node.setVolume(Math.min(64, sound.volume()) / 64f);
-        return node;
+        return mixer.sample(sound.pcm(), PAULA_CLOCK / sound.period()).volume(Math.min(64, sound.volume()) / 64f);
     }
 
     @Override
@@ -76,7 +58,7 @@ final class EngineSounds implements Doors.Listener, fears.engine.Aliens.Listener
     @Override
     public void doorStopped() {
         if (door != null) {
-            door.stop();
+            mixer.stop(door);
             door = null;
         }
     }
@@ -87,20 +69,18 @@ final class EngineSounds implements Doors.Listener, fears.engine.Aliens.Listener
             return;
         }
         String key = offset + "/" + period;
-        AudioNode node = alienNodes.computeIfAbsent(key, k -> {
+        Mixer.Voice voice = alienVoices.computeIfAbsent(key, k -> {
             byte[] sample = data.alienSample(offset);
-            return sample.length == 0 ? null : node(sample, period, "alien-" + k);
+            return sample.length == 0 ? null : mixer.sample(sample, PAULA_CLOCK / period);
         });
         if (alienVoice != null) {
-            alienVoice.stop();
+            mixer.stop(alienVoice);
         }
-        alienVoice = node;
-        if (node != null) {
+        alienVoice = voice;
+        if (voice != null) {
             // Un son plus court que sa durée boucle : Paula relit l'échantillon.
-            double seconds = node.getAudioData().getDuration();
-            node.setLooping(seconds * 50 < duration);
-            node.setVolume(Math.min(64, volume) / 64f);
-            node.play();
+            voice.loop(voice.seconds() * 50 < duration).volume(Math.min(64, volume) / 64f);
+            mixer.play(voice);
             alienRemaining = duration;
         }
     }
@@ -113,35 +93,17 @@ final class EngineSounds implements Doors.Listener, fears.engine.Aliens.Listener
     /** Une VBL : la voie 1 se tait au bout de la durée demandée. */
     void tick() {
         if (alienVoice != null && --alienRemaining <= 0) {
-            alienVoice.stop();
+            mixer.stop(alienVoice);
             alienVoice = null;
         }
-    }
-
-    private static AudioNode node(byte[] signed, int period, String name) {
-        ByteBuffer pcm = BufferUtils.createByteBuffer(signed.length);
-        for (byte b : signed) {
-            pcm.put((byte) (b + 128));
-        }
-        pcm.flip();
-        AudioBuffer buffer = new AudioBuffer();
-        buffer.setupFormat(1, 8, (int) Math.round(PAULA_CLOCK / period));
-        buffer.updateData(pcm);
-        AudioNode node = new AudioNode(buffer, new AudioKey(name));
-        node.setPositional(false);
-        return node;
     }
 
     void stopAll() {
         if (alienVoice != null) {
-            alienVoice.stop();
+            mixer.stop(alienVoice);
             alienVoice = null;
         }
-        nodes.values().forEach(n -> {
-            if (n != null) {
-                n.stop();
-            }
-        });
+        voices.values().forEach(mixer::stop);
         door = null;
     }
 }

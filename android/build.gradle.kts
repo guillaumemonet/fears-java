@@ -1,7 +1,7 @@
 import java.util.Properties
 
 // L'application Android : le même code que le jeu PC (../src/main/java), sans le lanceur PC
-// (../src/desktop/java), avec le moteur jMonkeyEngine pour Android.
+// (../src/desktop/java), avec l'écran de jeu du kit (OpenGL ES, pad tactile, manettes, options).
 //
 // Comme sur PC, l'APK ne contient aucune donnée du jeu : au premier lancement, on choisit les
 // deux disquettes (ADF ou zip) et le jeu en extrait ses ressources dans le stockage de l'appli.
@@ -14,8 +14,6 @@ repositories {
     google()
     mavenCentral()
 }
-
-val jmeVersion = "3.9.0-stable"
 
 android {
     namespace = "fears.android"
@@ -39,7 +37,6 @@ android {
     sourceSets {
         getByName("main") {
             java.srcDir("../src/main/java")
-            resources.srcDir("../src/main/resources")
         }
     }
 
@@ -71,7 +68,6 @@ android {
 }
 
 dependencies {
-    implementation("org.jmonkeyengine:jme3-core:$jmeVersion")
-    implementation("org.jmonkeyengine:jme3-android:$jmeVersion")
-    implementation("org.jmonkeyengine:jme3-android-native:$jmeVersion")
+    // bibliothèque commune des portages (ports/amiga-port-kit) : écran de jeu, mode 3D, pad tactile
+    implementation("fr.eloane.kit:kit-display-android:0.7.0")
 }

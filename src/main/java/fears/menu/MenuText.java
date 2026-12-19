@@ -80,6 +80,15 @@ public final class MenuText {
         return assets.program.u8(WIDTHS + c - 0x20);
     }
 
+    /** Trace une ligne de plus sur la page déjà tracée (ligne ajoutée par le portage). */
+    public void drawExtraLine(String text, int line) {
+        int top = line * LINE_HEIGHT;
+        for (int y = top; y < Math.min(HEIGHT, top + LINE_HEIGHT); y++) {
+            Arrays.fill(pixels, y * WIDTH, (y + 1) * WIDTH, (byte) 0);
+        }
+        drawLine(text, line);
+    }
+
     private void drawLine(String text, int line) {
         // move.w #$280,d1 ; sub.w d7,d1 ; lsr.w #1,d1
         int x = ((WIDTH - width(text)) & 0xFFFF) >> 1;

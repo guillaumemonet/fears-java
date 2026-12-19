@@ -1,4 +1,4 @@
-# Fears — Java / jMonkeyEngine port
+# Fears — Java / OpenGL port
 
 *[Version française](README_fr.md)*
 
@@ -8,7 +8,9 @@ Java port of **Fears** (Manyk / Bomb Software, 1995), an FPS for the Amiga AGA.
 
 The game is rewritten from the original 68k code, disassembled: menu, intro, engine, aliens,
 weapons, HUD, doors, sounds. The **logic** is ported as is (collisions, doors, AI,
-firing rates, pickups, score), the **rendering** becomes real jMonkeyEngine 3D. The static screens
+firing rates, pickups, score), the **rendering** becomes real OpenGL 3D, the same on PC and on
+Android, through the ports' shared library
+([amiga-port-kit](https://github.com/guillaumemonet/amiga-port-kit), 3D mode). The static screens
 (intro, presentation, menu, statistics) are rebuilt pixel for pixel, layer by layer, the way
 the Amiga displayed them.
 
@@ -23,6 +25,10 @@ the Amiga displayed them.
 - **Fixed 50 Hz.** All the logic advances one PAL VBL (1/50 s) at a time, whatever the
   screen's refresh rate; what the original does "per frame" at 25 frames/s runs every other
   VBL. The display, for its part, is interpolated between two VBLs to stay smooth on a fast screen.
+- **The 3D resolution is yours to choose**: `AMIGA` (default, the original's chunky pixels, 3
+  pixels over 2 lines), `LORES` (320×256), `HIRES` (640×512) or `SCREEN RES` (the screen's). It is
+  set on the game's OPTIONS page ("3D" line), in the kit's Options screen, or with F10 in game.
+  Dithering (F1) keeps the chunky pixels at every resolution.
 - **The HUD is done as on the Amiga**: the digits are written into a copy of the hardware
   sprite data, with the game's fonts, then decoded.
 
@@ -97,8 +103,7 @@ They are looked for in `-Dfears.adf=<directory>`, then `../adf`, `../extract/dis
 | `-Dfears.niveau=N` | starts level N directly |
 | `-Dfears.fov=50` | vertical field of view, in degrees |
 | `-Dfears.vuelibre=off` | fixed horizon as in the original (free look is on by default: mouse moves the view up and down, middle button recentres) |
-| `-Dfears.chunky=on` | Amiga "chunky" pixels even without dithering |
-| `-Dfears.capture=f.png -Dfears.capture.delay=6 -Dfears.capture.quit=true` | window capture |
+| `-Dkit.screenshot=f.png -Dkit.screenshot.after=300` | captures picture 300, then quits |
 | `-Dfears.script=avancer:120,espace:1,tirer:5` | scripted inputs, in VBLs |
 
 The extractor alone: `gradle extract --args="<output> <disk1.adf> <disk2.adf>"`.
@@ -106,7 +111,7 @@ The extractor alone: `gradle extract --args="<output> <disk1.adf> <disk2.adf>"`.
 ## Controls
 
 **Menu**: mouse or arrow keys to aim, left click / Enter / Space to select, Esc to
-quit.
+quit. Gamepads: like the arrows and Ctrl.
 
 **Game**:
 
@@ -116,27 +121,31 @@ quit.
 | ← → | turn |
 | Q/A D | strafe |
 | Shift | run |
-| mouse | turn; right button to move forward |
+| mouse (captured at the first click) | turn, look up and down; right button to move forward, middle to recentre |
 | left click, Ctrl | fire |
-| 1 to 6 | fist, pistol, rolling, rockets, plasma, chainsaw |
+| 1 to 6, E | fist, pistol, rolling, rockets, plasma, chainsaw; next weapon |
 | Space | doors, switches, exit |
 | TAB | map (game paused) |
 | F1 / F2 / F3 | dithering (Amiga "chunky" pixels), flat walls, flat floors and ceilings |
 | F4 to F7 | view size (MAX, BIG, LOW, MIN) |
 | Esc | back to the menu |
+| F10 / F11 / F12 | 3D resolution / full screen / rendering (scanlines, CRT…) |
 
 On the Amiga, Enter made you run and Shift fire.
 
-**Android**: in the menus, touch where you would click. In game:
+**Android**: the kit's touch pad around the picture (gamepads and keyboards too). In the menus,
+touch the picture where you would click, or aim with the d-pad and FIRE. In game:
 
 | Control | Action |
 |---|---|
-| left half: stick under the thumb | forward / back (fully pushed: run), left / right: turn |
-| right half: drag | turn, look up and down |
-| FIRE (drag on it to aim) | fire |
-| ACTION | doors, switches, exit |
+| d-pad (or stick) | forward / back, left / right: turn |
+| drag on the picture | turn, look up and down |
+| FIRE | fire |
+| OPEN | doors, switches, exit |
 | WEAPON | next weapon |
+| RUN | run |
 | MAP / MENU | map / back to the menu (also the Back button) |
+| OPTIONS | rendering, 3D resolution, pad, gamepads |
 
 ## Structure
 
@@ -146,10 +155,10 @@ On the Amiga, Enter made you run and Shift fire.
 | `fears.disasm` | 68000/68020 disassembler that produced the listings |
 | `fears.menu` | intro, presentation, menu, statistics, castle, game over — pure Java, testable without a window |
 | `fears.engine` | engine: player, collisions, doors, objects, aliens, weapons, HUD — pure Java |
-| `fears.audio` | ProTracker player (menu and game over music) |
-| `fears.game` | jMonkeyEngine shell: window, 3D, inputs (keyboard, mouse, touch), sound |
+| `fears.audio` | ProTracker player (menu and game over music), sound mixer |
+| `fears.game` | the game on the kit: screens, levels, OpenGL drawing of the 3D (`LevelView`), controls, sound |
 | `fears.image` | PNG reader and writer in pure Java (no AWT, for Android) |
-| `android/` | Android application: disk download or choice, jMonkeyEngine activity |
+| `android/` | Android application: disk download or choice, the kit's game screen |
 
 `gradle test` checks the port against the original data (if it finds the extracted
 resources) and writes check images into `build/`.

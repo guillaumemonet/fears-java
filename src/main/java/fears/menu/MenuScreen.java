@@ -102,6 +102,10 @@ public final class MenuScreen implements Scene {
     private int clickDelay;
 
     private MenuAction leaving;
+    /** Ligne ajoutée par le portage à la page OPTIONS (la 9, libre) : son texte et son action. */
+    static final int PORT_LINE = 9;
+    private java.util.function.Supplier<String> portLabel;
+    private Runnable portAction;
     private MenuAction pendingAction;
     private boolean musicStopping;
 
@@ -283,6 +287,21 @@ public final class MenuScreen implements Scene {
     private void showPage(int number) {
         page = number;
         text.drawPage(program.u32(PAGES + 8 * page + 4));
+        if (page == PAGE_OPTIONS && portLabel != null) {
+            text.drawExtraLine(portLabel.get(), PORT_LINE);
+        }
+    }
+
+    /**
+     * Une option du portage sur la ligne libre de la page OPTIONS (la résolution de la 3D) :
+     * {@code label} donne son texte, {@code action} la change au clic.
+     */
+    public void portOption(java.util.function.Supplier<String> label, Runnable action) {
+        portLabel = label;
+        portAction = action;
+        if (page == PAGE_OPTIONS) {
+            redraw();
+        }
     }
 
     private void menuTick() {
@@ -301,6 +320,12 @@ public final class MenuScreen implements Scene {
 
     /** {@code L01098c} : appelle la routine de la ligne survolée, s'il y en a une. */
     private void click() {
+        if (page == PAGE_OPTIONS && portAction != null && selectedLine() == PORT_LINE) {
+            portAction.run();
+            redraw();
+            clickDelay = CLICK_DELAY;
+            return;
+        }
         int routines = program.u32(PAGES + 8 * page);
         int routine = program.u32(routines + 4 * selectedLine());
         if (routine == 0) {

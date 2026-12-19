@@ -212,7 +212,12 @@ public final class LauncherActivity extends Activity {
     }
 
     private void startGame() {
-        startActivity(new Intent(this, FearsActivity.class));
+        // les extras suivent (essais : adb shell am start … --es fears.niveau 3)
+        Intent game = new Intent(this, FearsActivity.class);
+        if (getIntent().getExtras() != null) {
+            game.putExtras(getIntent().getExtras());
+        }
+        startActivity(game);
         finish();
     }
 }

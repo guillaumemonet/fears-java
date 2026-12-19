@@ -8,6 +8,9 @@ pluginManagement {
 
 rootProject.name = "fears-java"
 
+// Bibliothèque commune des portages (ports/amiga-port-kit), compilée avec le jeu.
+includeBuild("../../amiga-port-kit")
+
 // Le module Android ne se configure que si un SDK Android est connu (local.properties ou
 // ANDROID_HOME) : sans lui, le jeu PC se construit comme avant.
 val androidSdk = run {

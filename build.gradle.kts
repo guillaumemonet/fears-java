@@ -3,9 +3,7 @@ plugins {
 }
 
 group = "fears"
-version = "0.2.0"
-
-val jmeVersion = "3.9.0-stable"
+version = "0.3.0"
 
 repositories {
     mavenCentral()
@@ -26,9 +24,9 @@ sourceSets {
 }
 
 dependencies {
-    implementation("org.jmonkeyengine:jme3-core:$jmeVersion")
-    implementation("org.jmonkeyengine:jme3-desktop:$jmeVersion")
-    runtimeOnly("org.jmonkeyengine:jme3-lwjgl3:$jmeVersion")
+    // bibliothèque commune des portages (ports/amiga-port-kit) : la fenêtre du jeu (OpenGL calé
+    // sur 50 Hz, rendus, plein écran, manettes, souris) et le mode 3D (GlGame)
+    implementation("fr.eloane.kit:kit-display-desktop:0.7.0")
 
     testImplementation("org.junit.jupiter:junit-jupiter:5.11.3")
     testRuntimeOnly("org.junit.platform:junit-platform-launcher")
@@ -55,8 +53,9 @@ application {
 tasks.named<JavaExec>("run") {
     workingDir = projectDir
     // gradle run -Dfears.adf=<repertoire des disquettes>, -Dfears.ressources=<cache>…
+    // -Dkit.screenshot=<png> -Dkit.screenshot.after=N : une capture de l'image, puis fin
     System.getProperties().forEach { key, value ->
-        if (key.toString().startsWith("fears.")) {
+        if (key.toString().startsWith("fears.") || key.toString().startsWith("kit.")) {
             systemProperty(key.toString(), value)
         }
     }
@@ -145,8 +144,8 @@ val jpackage by tasks.registering(Exec::class) {
         "--main-jar", mainJar,
         "--main-class", "fears.game.Main",
         "--dest", out.absolutePath,
-        // Seulement les modules dont le jeu se sert : l'interface (ImageIO, la boîte de choix des
-        // disquettes), la journalisation de jMonkeyEngine, les préférences, et sun.misc.Unsafe
+        // Seulement les modules dont le jeu se sert : l'interface (la boîte de choix des
+        // disquettes, Java Sound), la journalisation, les préférences, et sun.misc.Unsafe
         // dont LWJGL a besoin. Sans cette liste, jpackage embarque le JDK entier.
         "--add-modules", listOf(
             "java.base", "java.desktop", "java.logging", "java.management", "java.prefs",
